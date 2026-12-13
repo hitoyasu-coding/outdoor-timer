@@ -1,0 +1,39 @@
+# Local configuration (contains machine-specific SDK path)
+local.properties
+
+# Gradle
+.gradle/
+build/
+app/build/
+.kotlin/
+*.gradle.kts.bak
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# Android signing keys
+*.jks
+*.keystore
+keystore.properties
+debug.keystore
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+
+# Temporary / backup
+*.tmp
+*.bak
+*~
+
+# Captures / coverage
+captures/
+*.ec
