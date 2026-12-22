@@ -136,17 +136,19 @@ class MainActivity : ComponentActivity() {
                 refreshTrigger
                 shizukuReady.value = SystemBridge.available()
                 val s = TimerState.snapshot(context)
-                // The system setting is the source of truth: if it was turned
-                // off externally (or by the alarm), clear our timer state.
-                val systemOn = if (shizukuReady.value) SystemBridge.isOn() else s.active
+                // The system setting is the source of truth, but ONLY when the
+                // read actually succeeded. A transient read failure must not be
+                // mistaken for "switch is off" — doing so cancelled a live
+                // timer's alarm while the switch was still ON.
+                val readBack = if (shizukuReady.value) SystemBridge.readOn() else null
                 val timerValid = s.active && System.currentTimeMillis() < s.endAt
 
-                if (!systemOn && s.active) {
-                    // System off but we think timer is active -> reconcile local state.
+                if (readBack == false && s.active) {
+                    // Confirmed off externally (or by the alarm) -> reconcile.
                     TimerState.clear(context)
                     Scheduler.cancel(context)
                     TimerService.stop(context)
-                } else if (systemOn && !timerValid) {
+                } else if (readBack == true && !timerValid) {
                     // CRITICAL self-heal: system switch is ON but there is no
                     // valid timer (process was killed mid-timer, state lost,
                     // or timer expired without the off-write completing).
@@ -156,7 +158,9 @@ class MainActivity : ComponentActivity() {
                     Log.w("OutdoorReconcile", "stale system switch ON without valid timer -> turning off")
                     Actions.stop(context)
                 }
-                isActive.value = systemOn && timerValid
+                // When the read fails (null), trust local state instead of
+                // guessing: keep the timer and its auto-off alarm intact.
+                isActive.value = (readBack ?: s.active) && timerValid
                 endAt.longValue = s.endAt
                 activeDuration.intValue = s.durationMin
             }

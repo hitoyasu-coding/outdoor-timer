@@ -31,12 +31,25 @@ object SystemBridge {
 
     fun uid(): Int = try { Shizuku.getUid() } catch (_: Throwable) { -1 }
 
-    fun isOn(): Boolean = try {
-        val out = exec(arrayOf("settings", "get", "system", KEY))
-        out.trim() == "1"
+    /**
+     * Tri-state read: null means the value could NOT be confirmed.
+     *
+     * Bug fixed here: the old isOn() collapsed a read failure into `false`.
+     * MainActivity.refresh() then treated that as "switch confirmed off" and
+     * cleared TimerState / cancelled the auto-off alarm / stopped the service
+     * while the system switch could still be ON — leaving the screen stuck
+     * bright with no alarm to turn it off. Read failure must never be treated
+     * as a confirmed off state.
+     */
+    fun readOn(): Boolean? = try {
+        when (exec(arrayOf("settings", "get", "system", KEY)).trim()) {
+            "1" -> true
+            "0" -> false
+            else -> null
+        }
     } catch (t: Throwable) {
         Log.w(TAG, "read failed", t)
-        false
+        null
     }
 
     fun setOutdoor(enable: Boolean): Result = try {
